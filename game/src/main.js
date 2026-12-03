@@ -138,9 +138,9 @@
       state.raceTime = 128.4;
       state.countdown = 0;
       state.results = [
-        { name: "YOU", color: "#f5c518", time: 128.4, laps: state.raceLaps },
-        { name: "VIPER", color: "#e74c3c", time: 130.1, laps: state.raceLaps },
-        { name: "RONIN", color: "#3498db", time: 131.7, laps: state.raceLaps }
+        { name: "YOU", color: "#f5c518", time: 161.3, place: 1 },
+        { name: "VIPER", color: "#e74c3c", time: 162.9, place: 2 },
+        { name: "RONIN", color: "#3498db", time: 165.2, place: 3 }
       ];
       for (var k = 0; k < cars.length; k++) {
         placeOnGrid(cars[k], k);
@@ -218,7 +218,7 @@
     }
 
     if (window.updateRace) {
-      window.updateRace(state, cars, dt);
+      window.updateRace(state, dt);
     }
 
     recordSkidmarks(dt);
@@ -241,10 +241,9 @@
   }
 
   function drawCars() {
+    if (!window.drawCar) return;
     for (var i = 0; i < cars.length; i++) {
-      if (cars[i] && typeof cars[i].draw === "function") {
-        cars[i].draw(ctx);
-      }
+      if (cars[i]) window.drawCar(ctx, cars[i], 0, 0);
     }
   }
 
@@ -258,7 +257,7 @@
     var sy = H / 2 - camera.y;
     ctx.translate(sx, sy);
 
-    if (window.drawTrack) window.drawTrack(ctx, camera, W, H);
+    if (window.drawTrack) window.drawTrack(ctx, 0, 0);
     drawSkidmarks();
     drawCars();
 
@@ -267,10 +266,10 @@
     if (window.drawHUD) window.drawHUD(ctx, state, player, W, H);
 
     if (state.phase === "countdown" && window.drawCountdown) {
-      window.drawCountdown(ctx, state.countdown, W, H);
+      window.drawCountdown(ctx, Math.min(3, Math.ceil(state.countdown)), W, H);
     }
     if (state.phase === "finished" && window.drawResults) {
-      window.drawResults(ctx, state, W, H);
+      window.drawResults(ctx, state.results, W, H);
     }
   }
 
@@ -300,6 +299,7 @@
     state = createRace();
     skidmarks = [];
     buildCars();
+    state.cars = cars;
     camera.x = player.x;
     camera.y = player.y;
     lastTime = 0;
@@ -311,6 +311,7 @@
 
     state = createRace();
     buildCars();
+    state.cars = cars;
     camera.x = player.x;
     camera.y = player.y;
 
