@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLIPSTREAM GP — 3 laps, 2 AI rivals, drift physics</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #08080c;
+    color: #d8d8e4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    box-sizing: border-box;
+  }
+  canvas#game {
+    display: block;
+    width: 1280px;
+    height: 720px;
+    max-width: 96vw;
+    max-height: calc(100vh - 90px);
+    background: #101018;
+    border: 1px solid #262636;
+    border-radius: 4px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    outline: none;
+    touch-action: none;
+  }
+  .hint {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    color: #6e7086;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720" tabindex="0" aria-label="SLIPSTREAM GP race canvas"></canvas>
+<p class="hint">Arrows/WASD drive · Space drift · R restart</p>
+
+<script src="src/track.js"></script>
+<script src="src/car-physics.js"></script>
+<script src="src/ai-drivers.js"></script>
+<script src="src/race.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/render.js"></script>
+<script src="src/input.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
