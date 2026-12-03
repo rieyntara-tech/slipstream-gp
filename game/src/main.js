@@ -104,9 +104,12 @@
     } else if (shot === "race" || shot === "race2") {
       state.phase = "racing";
       state.raceTime = 42;
-      var px = shot === "race2" ? 640 : 420;
-      var py = shot === "race2" ? 360 : 220;
-      var pa = shot === "race2" ? 0 : Math.PI / 7;
+      var pts = (window.TRACK && window.TRACK.points) || [];
+      var i0 = shot === "race2" ? Math.floor(pts.length * 0.55) : Math.floor(pts.length * 0.3);
+      var p = pts[i0] || { x: 420, y: 220 };
+      var q = pts[(i0 + 1) % pts.length] || p;
+      var px = p.x, py = p.y;
+      var pa = Math.atan2(q.y - p.y, q.x - p.x);
       if (player) {
         player.x = px;
         player.y = py;
@@ -117,17 +120,19 @@
           player.vy = Math.sin(pa) * (shot === "race2" ? 560 : 480);
         }
       }
+      var r2 = pts[(i0 + 2) % pts.length] || p;
+      var r3 = pts[(i0 + 5) % pts.length] || p;
       var rival = cars[1];
       if (rival) {
-        rival.x = px + (shot === "race2" ? 10 : 30);
-        rival.y = py + (shot === "race2" ? -6 : 34);
+        rival.x = r2.x;
+        rival.y = r2.y;
         rival.angle = pa - 0.12;
         if (typeof rival.speed === "number") rival.speed = shot === "race2" ? 552 : 470;
       }
       var third = cars[2];
       if (third) {
-        third.x = px - 70;
-        third.y = py - 90;
+        third.x = r3.x;
+        third.y = r3.y;
         third.angle = pa + 0.05;
         if (typeof third.speed === "number") third.speed = shot === "race2" ? 500 : 430;
       }
@@ -251,7 +256,7 @@
 
   function draw() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#0b0d10";
+    ctx.fillStyle = (window.TRACK && window.TRACK.theme && window.TRACK.theme.grass) || "#2f7d32";
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();

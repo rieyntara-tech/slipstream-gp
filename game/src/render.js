@@ -35,10 +35,9 @@
     var T = typeof TRACK !== 'undefined' ? TRACK : {}, pts = T.points || [], theme = T.theme || {}, w = T.width || 120;
 
     ctx.save();
-    ctx.translate(-camX, -camY);
-
     ctx.fillStyle = theme.grass || '#2f7d32';
-    ctx.fillRect(camX - 120, camY - 120, 1520, 940);
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.translate(-camX, -camY);
 
     if (pts.length >= 2) {
       var path = pathOf(pts);
