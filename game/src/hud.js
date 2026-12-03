@@ -1,243 +1,133 @@
 (function () {
   'use strict';
-
   const W = 1280, H = 720;
-
   function fmt(t) {
     if (!isFinite(t) || t < 0) t = 0;
-    const m = Math.floor(t / 60);
-    const s = t - m * 60;
+    const m = Math.floor(t / 60), s = t - m * 60;
     return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
   }
-
-  function ordinal(n) {
+  function ord(n) {
     const v = n % 100;
-    let suf = 'th';
-    if (v < 11 || v > 13) {
-      const d = n % 10;
-      suf = d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th';
-    }
-    return n + suf;
+    return v >= 11 && v <= 13 ? n + 'th' : n + (['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   }
-
-  function roundRect(ctx, x, y, w, h, r) {
+  function rrect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
   }
-
-  function panel(ctx, x, y, w, h, r) {
-    ctx.save();
-    roundRect(ctx, x, y, w, h, r || 10);
-    ctx.fillStyle = 'rgba(12, 14, 20, 0.72)';
+  function panel(ctx, x, y, w, h) {
+    rrect(ctx, x, y, w, h, 10);
+    ctx.fillStyle = 'rgba(12,14,20,0.72)';
     ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
-    ctx.stroke();
-    ctx.restore();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.stroke();
   }
-
-  function text(ctx, str, x, y, font, color, align, baseline) {
-    ctx.font = font;
-    ctx.fillStyle = color;
-    ctx.textAlign = align || 'left';
-    ctx.textBaseline = baseline || 'alphabetic';
-    ctx.fillText(str, x, y);
+  function text(ctx, s, x, y, font, col, align) {
+    ctx.font = font; ctx.fillStyle = col;
+    ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(s, x, y);
   }
-
-  window.drawHUD = function (ctx, state, playerCar) {
-    const speed = playerCar ? (playerCar.speed || 0) : 0;
-    const lap = state.lap || 1;
-    const totalLaps = state.totalLaps || 3;
-    const pos = state.position || 1;
-    const lapTime = state.lapTime || 0;
-
-    // top-left: lap
-    panel(ctx, 20, 20, 240, 48);
-    text(ctx, 'LAP ' + Math.min(lap, totalLaps) + '/' + totalLaps, 36, 52,
-      'bold 28px Arial, sans-serif', '#ffffff', 'left', 'middle');
-
-    // top-center: position
-    panel(ctx, W / 2 - 70, 20, 140, 44);
-    text(ctx, ordinal(pos), W / 2, 43,
-      'bold 26px Arial, sans-serif', '#ffd54a', 'center', 'middle');
-
-    // top-right: speed + bar
-    const kmh = Math.round(speed * 0.6);
-    panel(ctx, W - 260, 20, 240, 76);
-    text(ctx, kmh + ' km/h', W - 38, 48,
-      'bold 28px Arial, sans-serif', '#ffffff', 'right', 'middle');
-    const barW = 200, barH = 10, barX = W - 240, barY = 68;
-    ctx.save();
-    roundRect(ctx, barX, barY, barW, barH, 5);
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fill();
-    const fill = Math.max(0, Math.min(1, kmh / 300));
-    if (fill > 0.01) {
-      ctx.beginPath();
-      ctx.rect(barX, barY, barW * fill, barH);
-      ctx.clip();
-      roundRect(ctx, barX, barY, barW, barH, 5);
-      const g = ctx.createLinearGradient(barX, 0, barX + barW, 0);
-      g.addColorStop(0, '#39e0a0');
-      g.addColorStop(0.6, '#ffd54a');
-      g.addColorStop(1, '#ff5a4a');
-      ctx.fillStyle = g;
-      ctx.fill();
-    }
-    ctx.restore();
-    text(ctx, fmt(lapTime), W - 38, 14,
-      'bold 15px Arial, sans-serif', 'rgba(255,255,255,0.75)', 'right', 'bottom');
-
-    // bottom-right: minimap
-    const mx = W - 200, my = H - 140, mw = 180, mh = 120;
-    panel(ctx, mx - 8, my - 8, mw + 16, mh + 16, 10);
-    drawMinimap(ctx, mx, my, mw, mh, state, playerCar);
-  };
-
-  function drawMinimap(ctx, x, y, w, h, state, playerCar) {
-    const track = window.TRACK;
-    const pts = track && Array.isArray(track.points) ? track.points : null;
+  function drawMap(ctx, x, y, w, h, state, player) {
+    const pts = window.TRACK && window.TRACK.points;
     if (!pts || pts.length < 2) return;
-
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
-      if (p.x < minX) minX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y > maxY) maxY = p.y;
+      minX = Math.min(minX, pts[i].x); minY = Math.min(minY, pts[i].y);
+      maxX = Math.max(maxX, pts[i].x); maxY = Math.max(maxY, pts[i].y);
     }
-    const pad = 6;
-    const sx = (w - pad * 2) / Math.max(1, maxX - minX);
-    const sy = (h - pad * 2) / Math.max(1, maxY - minY);
-    const s = Math.min(sx, sy);
-    const ox = x + (w - (maxX - minX) * s) / 2;
-    const oy = y + (h - (maxY - minY) * s) / 2;
-    const px = function (p) { return ox + (p.x - minX) * s; };
-    const py = function (p) { return oy + (p.y - minY) * s; };
-
+    const s = Math.min((w - 16) / Math.max(1, maxX - minX), (h - 16) / Math.max(1, maxY - minY));
+    const ox = x + (w - (maxX - minX) * s) / 2, oy = y + (h - (maxY - minY) * s) / 2;
+    const X = function (p) { return ox + (p.x - minX) * s; };
+    const Y = function (p) { return oy + (p.y - minY) * s; };
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-
-    // track outline
-    ctx.beginPath();
-    ctx.moveTo(px(pts[0]), py(pts[0]));
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(px(pts[i]), py(pts[i]));
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.beginPath(); ctx.moveTo(X(pts[0]), Y(pts[0]));
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(X(pts[i]), Y(pts[i]));
     ctx.closePath();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
     ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.stroke();
-
-    // start line tick
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.60)'; ctx.stroke();
     const a = pts[0], b = pts[1];
-    if (b) {
-      const dx = px(b) - px(a), dy = py(b) - py(a);
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len, ny = dx / len;
-      const ax = px(a), ay = py(a);
-      ctx.beginPath();
-      ctx.moveTo(ax - nx * 6, ay - ny * 6);
-      ctx.lineTo(ax + nx * 6, ay + ny * 6);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-    }
-
-    // car dots
+    const dx = X(b) - X(a), dy = Y(b) - Y(a), len = Math.hypot(dx, dy) || 1;
+    ctx.beginPath();
+    ctx.moveTo(X(a) - dy / len * 7, Y(a) + dx / len * 7);
+    ctx.lineTo(X(a) + dy / len * 7, Y(a) - dx / len * 7);
+    ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
     const cars = state.cars || [];
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
-      if (!c || typeof c.x !== 'number' || typeof c.y !== 'number') continue;
-      const isPlayer = playerCar && (c === playerCar || c.name === playerCar.name);
-      const cx = px(c);
-      const cy = py(c);
-      if (!isFinite(cx) || !isFinite(cy)) continue;
-      const r = isPlayer ? 4 : 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r + 1, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.75)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = isPlayer ? '#ffffff' : (c.color || '#cccccc');
-      ctx.fill();
+      if (!c || !isFinite(c.x) || !isFinite(c.y)) continue;
+      const me = player && (c === player || c.name === player.name);
+      ctx.beginPath(); ctx.arc(X(c), Y(c), me ? 5 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.70)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(X(c), Y(c), me ? 4 : 3, 0, Math.PI * 2);
+      ctx.fillStyle = me ? '#ffffff' : (c.color || '#bbbbbb'); ctx.fill();
     }
     ctx.restore();
   }
-
+  window.drawHUD = function (ctx, state, playerCar) {
+    const total = state.totalLaps || 3;
+    const lap = Math.min(state.lap || (playerCar && playerCar.lap) || 1, total);
+    const pos = state.position || (playerCar && playerCar.position) || 1;
+    const kmh = Math.round(((playerCar && playerCar.speed) || 0) * 0.6);
+    panel(ctx, 20, 20, 240, 48);
+    text(ctx, 'LAP ' + lap + '/' + total, 36, 45, 'bold 28px Arial,sans-serif', '#ffffff');
+    panel(ctx, W / 2 - 70, 20, 140, 72);
+    text(ctx, ord(pos), W / 2, 41, 'bold 26px Arial,sans-serif', '#ffd54a', 'center');
+    text(ctx, fmt(state.lapTime), W / 2, 67, 'bold 15px Arial,sans-serif', 'rgba(255,255,255,0.75)', 'center');
+    panel(ctx, W - 260, 20, 240, 76);
+    text(ctx, kmh + ' km/h', W - 38, 48, 'bold 28px Arial,sans-serif', '#ffffff', 'right');
+    rrect(ctx, W - 240, 70, 202, 10, 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill();
+    ctx.save(); ctx.clip();
+    const g = ctx.createLinearGradient(W - 240, 0, W - 38, 0);
+    g.addColorStop(0, '#39e0a0'); g.addColorStop(0.6, '#ffd54a'); g.addColorStop(1, '#ff5a4a');
+    ctx.fillStyle = g; ctx.fillRect(W - 240, 70, 202 * Math.min(1, kmh / 300), 10);
+    ctx.restore();
+    panel(ctx, W - 208, H - 148, 196, 136);
+    drawMap(ctx, W - 200, H - 140, 180, 120, state, playerCar);
+  };
   window.drawCountdown = function (ctx, n) {
-    const label = n > 0 ? String(n) : 'GO!';
-    const color = n > 0 ? '#ffffff' : '#4dff88';
-    if (n <= 0) {
-      // fade handled by caller's own alpha if any; keep crisp otherwise
-    }
+    const go = n <= 0, t = (Date.now() % 1000) / 1000;
+    const k = go ? 1.2 - 0.2 * t : 1 + 0.45 * Math.pow(1 - t, 3);
+    const label = go ? 'GO!' : String(n);
     ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
-    ctx.font = 'bold 160px Arial, sans-serif';
-    ctx.strokeText(label, W / 2, H / 2);
-    ctx.fillStyle = color;
-    ctx.fillText(label, W / 2, H / 2);
+    ctx.translate(W / 2, H / 2); ctx.scale(k, k);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 150px Arial,sans-serif';
+    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,0.60)';
+    ctx.strokeText(label, 0, 0);
+    ctx.fillStyle = go ? '#4dff88' : '#ffffff';
+    ctx.fillText(label, 0, 0);
     ctx.restore();
   };
-
   window.drawResults = function (ctx, results) {
     const rows = Array.isArray(results) ? results : [];
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(0, 0, W, H);
-
-    const pw = 520, rowH = 34, headH = 64, footH = 52;
-    const ph = headH + rows.length * rowH + footH + 16;
+    const pw = 520, rowH = 34, ph = 120 + rows.length * rowH;
     const px = (W - pw) / 2, py = (H - ph) / 2;
-    panel(ctx, px, py, pw, ph, 16);
-
-    text(ctx, 'RACE RESULTS', W / 2, py + 38,
-      'bold 30px Arial, sans-serif', '#ffffff', 'center', 'middle');
-
-    const nameX = px + 90, timeX = px + pw - 40;
-    let y = py + headH;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+    panel(ctx, px, py, pw, ph);
+    text(ctx, 'RACE RESULTS', W / 2, py + 36, 'bold 30px Arial,sans-serif', '#ffffff', 'center');
+    let y = py + 64;
     for (let i = 0; i < rows.length; i++) {
-      const r = rows[i] || {};
-      const hot = i === 0;
+      const r = rows[i] || {}, hot = i === 0;
       if (hot) {
-        ctx.save();
-        roundRect(ctx, px + 12, y - 4, pw - 24, rowH - 4, 6);
-        ctx.fillStyle = 'rgba(255, 213, 74, 0.16)';
-        ctx.fill();
-        ctx.restore();
+        rrect(ctx, px + 12, y - 6, pw - 24, rowH - 6, 6);
+        ctx.fillStyle = 'rgba(255,213,74,0.16)'; ctx.fill();
       }
-      const col = hot ? '#ffd54a' : '#ffffff';
-      text(ctx, String(i + 1), px + 36, y + rowH / 2 - 2,
-        'bold 20px Arial, sans-serif', 'rgba(255,255,255,0.6)', 'center', 'middle');
-      text(ctx, String(r.name || 'Player'), nameX, y + rowH / 2 - 2,
-        (hot ? 'bold ' : '') + '19px Arial, sans-serif', col, 'left', 'middle');
-      text(ctx, fmt(r.time || 0), timeX, y + rowH / 2 - 2,
-        '18px Courier New, monospace', hot ? '#ffd54a' : 'rgba(255,255,255,0.85)',
-        'right', 'middle');
+      text(ctx, String(i + 1), px + 36, y + 10, 'bold 20px Arial,sans-serif', 'rgba(255,255,255,0.6)', 'center');
+      text(ctx, String(r.name || 'Player'), px + 90, y + 10,
+        (hot ? 'bold ' : '') + '19px Arial,sans-serif', hot ? '#ffd54a' : '#ffffff');
+      text(ctx, fmt(r.time), px + pw - 36, y + 10,
+        '18px Courier New,monospace', hot ? '#ffd54a' : 'rgba(255,255,255,0.85)', 'right');
       y += rowH;
     }
-
-    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(Date.now() / 400);
-    text(ctx, 'Press R to restart', W / 2, py + ph - 30,
-      'bold 20px Arial, sans-serif', '#ffffff', 'center', 'middle');
+    ctx.globalAlpha = 0.7 + 0.3 * Math.sin(Date.now() / 400);
+    text(ctx, 'Press R to restart', W / 2, py + ph - 30, 'bold 20px Arial,sans-serif', '#ffffff', 'center');
     ctx.restore();
   };
 })();
