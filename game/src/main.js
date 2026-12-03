@@ -52,6 +52,7 @@
   ];
 
   var cars = [];
+  var aiDrivers = [];
   var player = null;
   var camera = { x: 0, y: 0 };
   var skidmarks = [];
@@ -60,17 +61,23 @@
   var ready = false;
 
   function buildCars() {
-    var presets = window.SLIPSTREAM_PRESETS || carPresets;
-    player = new window.Car("YOU", "#f5c518", window.spawn ? window.spawn[0] : { x: 600, y: 400, angle: 0 });
+    aiDrivers = [];
+    var spawns = (window.TRACK && window.TRACK.spawns) || [];
+    var pspawn = spawns[0] || { x: 600, y: 400, angle: 0 };
+    var sx = pspawn.x != null ? pspawn.x : 0;
+    var sy = pspawn.y != null ? pspawn.y : 0;
+    var sangle = pspawn.angle != null ? pspawn.angle : 0;
+    player = new window.Car("YOU", "#f5c518", sx, sy, sangle);
     cars = [player];
     for (var i = 0; i < aiSpecs.length; i++) {
       var spec = aiSpecs[i];
-      var driver = window.makeAIDriver(
-        spec.name,
-        spec.color,
-        window.spawn ? window.spawn[spec.spawn] : { x: 600, y: 400 + (i + 1) * 40, angle: 0 }
-      );
-      cars.push(driver ? driver.car || driver : new window.Car(spec.name, spec.color, { x: 600, y: 400 + (i + 1) * 40, angle: 0 }));
+      var spawnObj = spawns[spec.spawn] || { x: 600, y: 400 + (i + 1) * 40, angle: 0 };
+      aiDrivers.push(window.makeAIDriver(spec.name, spec.color, spawnObj, {
+        speedCap: 0.98,
+        aggression: i === 0 ? 0.9 : 0.6,
+        wobble: 0.012
+      }));
+      cars.push(aiDrivers[i].car);
     }
   }
 
@@ -206,8 +213,8 @@
       }, dt);
     }
 
-    for (var i = 1; i < cars.length; i++) {
-      window.updateAIDriver(cars[i], dt, racing);
+    for (var i = 0; i < aiDrivers.length; i++) {
+      window.updateAIDriver(aiDrivers[i], dt);
     }
 
     if (window.updateRace) {
