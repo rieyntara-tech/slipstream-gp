@@ -33,6 +33,7 @@
       phase: "countdown",
       countdown: 3.2,
       raceTime: 0,
+      lapTime: 0,
       laps: 0,
       raceLaps: 3,
       finished: false,
@@ -200,6 +201,7 @@
       }
     } else if (state.phase === "racing") {
       state.raceTime += dt;
+      state.lapTime = state.raceTime;
     }
 
     var racing = state.phase === "racing";
